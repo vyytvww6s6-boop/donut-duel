@@ -13,8 +13,42 @@
 <style>
 * { box-sizing:border-box; margin:0; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:none; -webkit-tap-highlight-color:transparent }
 html,body { position:fixed; inset:0; width:100%; height:100%; overflow:hidden; overscroll-behavior:none; background:#24152d }
-body { height:100dvh; background:radial-gradient(ellipse at 50% 44%,#50223b 0,#311930 59%,#211329 100%); font-family:monospace }
-#sprinkles { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+body { height:100dvh; background:radial-gradient(ellipse at 50% 46%,#402038 0,#221426 54%,#130e1c 100%); font-family:monospace }
+#phone,#glass { position:absolute; inset:0 }
+#glass { background:radial-gradient(ellipse at 50% 44%,#50223b 0,#311930 59%,#211329 100%) }
+#sprinkles,#backdrop { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#backdrop,#speaker { display:none }
+.desktop #backdrop { display:block }
+.desktop #phone {
+  inset:50% auto auto 50%; width:416px; height:870px;
+  transform:translate(-50%,-50%) scale(var(--fit)); border-radius:58px;
+  background:linear-gradient(120deg,#67606c,#2e2c35 24%,#14131c 60%,#49424f);
+  box-shadow:inset 0 0 0 1px #918697, inset 0 0 0 3px #15141b, inset 0 0 0 4px #39353f,
+    inset 0 0 0 14px #08080c,0 0 0 2px #0e0b13,0 18px 40px #05020caa,0 0 90px #bf326217
+}
+.desktop #phone::before {
+  content:""; position:absolute; left:-4px; top:175px; width:4px; height:38px;
+  background:linear-gradient(90deg,#554c5e,#1b1921); border-radius:2px;
+  box-shadow:0 79px 0 #38333e,0 108px 0 #38333e,0 163px 0 #38333e,0 192px 0 #38333e,
+    420px 115px 0 #39343e,420px 147px 0 #39343e,420px 179px 0 #39343e
+}
+.desktop #glass { inset:13px; border-radius:45px; overflow:hidden; box-shadow:0 0 0 1px #302432 }
+.desktop #speaker {
+  display:block; position:absolute; top:10px; left:50%; transform:translateX(-50%);
+  width:106px; height:25px; border-radius:20px; background:#08080c; pointer-events:none
+}
+#speaker::before {
+  content:""; position:absolute; left:19px; top:10px; width:56px; height:5px; border-radius:6px;
+  background:repeating-linear-gradient(90deg,#1e1d26 0 2px,#111017 2px 3px); box-shadow:0 1px #39303c
+}
+#speaker::after {
+  content:""; position:absolute; right:12px; top:8px; width:9px; height:9px; border-radius:50%;
+  background:radial-gradient(circle at 58% 35%,#574970,#191730 30%,#090814 65%); box-shadow:0 0 0 1px #211e27
+}
+.desktop #glass::after {
+  content:""; position:absolute; bottom:10px; left:50%; transform:translateX(-50%);
+  width:124px; height:5px; border-radius:5px; background:#ffecf594; pointer-events:none
+}
 main { position:absolute; top:env(safe-area-inset-top,0px); bottom:env(safe-area-inset-bottom,0px);
   left:env(safe-area-inset-left,0px); right:env(safe-area-inset-right,0px) }
 canvas { display:block; image-rendering:pixelated }
@@ -40,7 +74,11 @@ button.pressed canvas { top:2px }
 </style>
 </head>
 <body>
+<canvas id="backdrop" aria-hidden="true"></canvas>
+<div id="phone">
+<div id="glass">
 <canvas id="sprinkles" aria-hidden="true"></canvas>
+<div id="speaker" aria-hidden="true"></div>
 <main aria-label="Donut Duel">
   <button id="sound" class="tool" data-key="select" aria-label="Mute sound"></button>
   <canvas id="crest" width="85" height="17" aria-hidden="true"></canvas>
@@ -52,6 +90,8 @@ button.pressed canvas { top:2px }
   <button id="jump" data-key="up" aria-label="Jump"></button>
   <button id="throw" data-key="space" aria-label="Throw"></button>
 </main>
+</div>
+</div>
 <script>
 'use strict';
 const el=id=>document.getElementById(id);
@@ -1245,9 +1285,9 @@ function syncButtons(){
   else sprite(['..0..','...0.','0..0.','.0..0','.0..0','.0..0','0..0.','...0.','..0..'],10,2);
   ctx=screenCtx;
 }
-function backgroundPattern(){
-  const bg=el('sprinkles'),w=bg.width=Math.ceil(innerWidth/3),h=bg.height=Math.ceil(innerHeight/3);
-  ctx=bg.getContext('2d');ctx.globalAlpha=.23;
+function backgroundPattern(bg,opacity){
+  const w=bg.width=Math.ceil(bg.clientWidth/3),h=bg.height=Math.ceil(bg.clientHeight/3);
+  ctx=bg.getContext('2d');ctx.globalAlpha=opacity;
   for(let y=-4;y<h+20;y+=48)for(let x=-10;x<w+25;x+=50){
     star(x+13,y+20,1,'u');
     for(let i=0;i<3;i++){
@@ -1261,9 +1301,18 @@ function place(node,x,y,w,h){
   node.style.left=x+'px';node.style.top=y+'px';
   node.style.width=w+'px';node.style.height=h+'px';
 }
+const desktop=matchMedia('(pointer: fine) and (min-width: 540px), (min-width: 1024px) and (min-height: 540px)');
 function layout(){
-  const field=document.querySelector('main').getBoundingClientRect();
-  const w=field.width,h=field.height,r=window.devicePixelRatio||1;
+  document.body.classList.toggle('desktop',desktop.matches);
+  if(desktop.matches){
+    const phone=el('phone');
+    const fit=Math.min(innerHeight*.92/phone.offsetHeight,innerWidth*.94/phone.offsetWidth);
+    phone.style.setProperty('--fit',fit);
+    backgroundPattern(el('backdrop'),.18);
+  }
+  // Use the 390 x 844 phone's 3x grid inside the bezel at every desktop zoom.
+  const field=document.querySelector('main');
+  const w=field.clientWidth,h=field.clientHeight,r=desktop.matches?3:(window.devicePixelRatio||1);
   // Align both edges to physical pixels even at 3x device scale.
   const px=n=>round(n*r)/r;
   const landscape=w>h*1.12;
@@ -1310,9 +1359,10 @@ function layout(){
     const factor=Math.max(1,floor(Math.min((b.clientWidth-15)/art.width,(b.clientHeight-17)/art.height,b.classList.contains('tool')?2:3)*r))/r;
     art.style.width=art.width*factor+'px';art.style.height=art.height*factor+'px';
   }
-  backgroundPattern();
+  backgroundPattern(el('sprinkles'),.23);
 }
 makeControls();layout();syncButtons();
+desktop.addEventListener('change',layout);
 new ResizeObserver(layout).observe(document.querySelector('main'));
 window.addEventListener('resize',layout);
 window.visualViewport?.addEventListener('resize',layout);
